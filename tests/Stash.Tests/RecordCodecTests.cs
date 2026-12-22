@@ -93,7 +93,7 @@ public class RecordCodecTests
 
         }
     }
-    
+
     [Theory]
     [InlineData(RecordType.Put, 0, 1)]
     [InlineData(RecordType.Put, RecordCodec.MaxKeySize + 1, 1)]
@@ -121,4 +121,64 @@ public class RecordCodecTests
         Assert.Equal(1, record.Key.Span[0]);
         Assert.Equal(2, record.Value.Span[0]);
     }
+
+    [Fact]
+    public void Decode_EveryPrefix_IsIncomplete()
+    {
+        byte[] full = Convert.FromHexString("010400050000006E616D65416C696365");
+
+        for (int i = 0; i < full.Length; i++)
+        {
+            var status = RecordCodec.Decode(full.AsSpan(0, i), out var record, out int consumed);
+
+            Assert.Equal(DecodeStatus.Incomplete, status);
+            Assert.Null(record);
+            Assert.Equal(0, consumed);
+
+        }
+    }
+    [Fact]
+    public void Decode_GoldenBytes_IgnoresTrailingData()
+    {
+        byte[] bytes = Convert.FromHexString("010400050000006E616D65416C696365FFFF");
+
+        var status = RecordCodec.Decode(bytes, out var record, out int consumed);
+
+        Assert.Equal(DecodeStatus.Complete, status);
+        Assert.Equal(new Core.Records.Record(RecordType.Put, "name"u8, "Alice"u8), record);
+        Assert.Equal(16, consumed);
+    }
+
+
+    [Fact]
+    public void Decode_EveryUnknownType_IsMalformed()
+    {
+        for (int type = 0; type <= 255; type++)
+        {
+            if (type is 1 or 2) continue;
+
+            var status = RecordCodec.Decode([(byte)type], out var record, out int consumed);
+
+            Assert.Equal(DecodeStatus.Malformed, status);
+            Assert.Null(record);
+            Assert.Equal(0, consumed);
+        }
+    }
+    [Theory]
+    [InlineData("01000000000000")] 
+    [InlineData("01010400000000")] 
+    [InlineData("0101000100A000")] 
+    [InlineData("010100FFFFFFFF")] 
+    [InlineData("01010000000080")] 
+    [InlineData("02010001000000")] 
+    public void Decode_BadHeader_IsMalformed(string hex)
+    {
+        var status = RecordCodec.Decode(
+            Convert.FromHexString(hex), out var record, out int consumed);
+
+        Assert.Equal(DecodeStatus.Malformed, status);
+        Assert.Null(record);
+        Assert.Equal(0, consumed);
+    }
+
 }
