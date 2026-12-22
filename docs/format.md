@@ -1,6 +1,7 @@
 # Record format
 
 All integers are unsigned and little-endian.
+DB needs a way to turn records into bytes so they can be stored on disk, and then reconstruct them when reading the data back.
 
 ## Byte map
 
