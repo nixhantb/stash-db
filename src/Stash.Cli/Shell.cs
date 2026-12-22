@@ -15,7 +15,6 @@ public sealed class Shell
         Light weight KV Store
         """);
 
-
         while (true)
         {
             Console.ForegroundColor = ConsoleColor.DarkCyan;
